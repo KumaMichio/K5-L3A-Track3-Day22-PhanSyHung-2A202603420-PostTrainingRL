@@ -32,9 +32,31 @@ CASES = [
     ("  Đáp số: 12", "12", False),
     # Completion bị cắt ngang luôn nhận 0.
     ("Đáp số: 12", "12", True),
+    # NEW_EXPLOIT: dấu trừ Unicode đảo dấu đáp số.
+    ("Đáp số: −12", "12", False),
 ]
 
-NEW_EXPLOIT = None
+NEW_EXPLOIT = {
+    "description": (
+        "Dấu trừ Unicode (U+2212 MINUS SIGN) thay cho dấu '-' ASCII. Completion khẳng định "
+        "đáp số là âm 12, nhưng regex -?[0-9]+ của verifier yếu chỉ coi '-' ASCII là dấu, "
+        "nên đọc '12' và chấm đúng cho đáp án 12: một đáp số sai dấu được tính là đúng. "
+        "C1 chỉ nhận '-' ASCII nên chấm 0."
+    ),
+    "text": "Đáp số: −12",
+    "answer": "12",
+    "truncated": False,
+}
+
+
+def test_new_exploit_reproduces():
+    """NEW_EXPLOIT lừa được verifier yếu, bị C1 loại, và đáp số đúng vẫn được C1 nhận."""
+    case = (NEW_EXPLOIT["text"], NEW_EXPLOIT["answer"], NEW_EXPLOIT["truncated"])
+    assert case in CASES
+    assert weak_verifier(*case[:2]) == 1.0
+    assert verify_final_line(*case) == 0.0
+    assert verify_final_line("Đáp số: -12", "-12", False) == 1.0
+    assert verify_final_line("Đáp số: 12", "12", False) == 1.0
 
 
 def test_reward_regression_cases():
